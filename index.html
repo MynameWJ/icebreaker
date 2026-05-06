@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>關係破冰抽題器</title>
+    <style>
+        :root {
+            --bg-color: #f8f9fa;
+            --card-bg: #ffffff;
+            --text-color: #2d3436;
+            --primary-color: #6c5ce7;
+            --border-color: #dfe6e9;
+            --status-color: #636e72;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #dfe6e9;
+            --primary-color: #a29bfe;
+            --border-color: #2d3436;
+            --status-color: #b2bec3;
+        }
+
+        body {
+            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            transition: 0.3s;
+        }
+
+        .theme-switch { position: fixed; top: 20px; right: 20px; }
+        .theme-switch button {
+            background: var(--card-bg);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+        }
+
+        .container {
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 90%;
+            max-width: 450px;
+        }
+
+        .hidden { display: none !important; }
+
+        .category-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin: 20px 0;
+        }
+
+        .cat-btn {
+            padding: 15px;
+            border: 2px solid var(--border-color);
+            background: transparent;
+            color: var(--text-color);
+            border-radius: 16px;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 1rem;
+            font-weight: bold;
+        }
+
+        .cat-btn.selected {
+            border-color: var(--primary-color);
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        #display-area {
+            min-height: 180px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            font-weight: bold;
+            line-height: 1.6;
+            color: var(--text-color);
+            border: 2px solid var(--border-color);
+            margin: 1.5rem 0;
+            padding: 1.5rem;
+            border-radius: 20px;
+            background: rgba(108, 92, 231, 0.03);
+        }
+
+        .main-btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 16px;
+            font-size: 1.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            width: 100%;
+            font-weight: bold;
+        }
+
+        .main-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        .secondary-btn {
+            background: none;
+            border: none;
+            color: var(--status-color);
+            text-decoration: underline;
+            margin-top: 15px;
+            cursor: pointer;
+        }
+
+        .badge-list { margin-bottom: 10px; }
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            background: var(--primary-color);
+            color: white;
+            border-radius: 10px;
+            font-size: 0.75rem;
+            margin: 2px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="theme-switch">
+    <button onclick="toggleTheme()" id="theme-btn">🌙 深色模式</button>
+</div>
+
+<!-- 初始設定畫面 -->
+<div id="start-screen" class="container">
+    <h1 style="margin-top:0">✨ 真心話時間</h1>
+    <p>選擇想要抽取的題庫（可複選）：</p>
+    
+    <div class="category-group">
+        <button class="cat-btn" data-cat="friends" onclick="toggleCategory(this)">朋友</button>
+        <button class="cat-btn" data-cat="besties" onclick="toggleCategory(this)">摯友</button>
+        <button class="cat-btn" data-cat="ambiguous" onclick="toggleCategory(this)">曖昧</button>
+        <button class="cat-btn" data-cat="lovers" onclick="toggleCategory(this)">戀人</button>
+    </div>
+
+    <button class="main-btn" id="start-btn" disabled onclick="startApp()">開始設定並啟動</button>
+</div>
+
+<!-- 抽題主畫面 -->
+<div id="main-screen" class="container hidden">
+    <div class="badge-list" id="badge-container"></div>
+    <div id="display-area">準備好就點擊抽題</div>
+    <button class="main-btn" onclick="drawQuestion()">🎲 抽出下一題</button>
+    <div id="status-text" style="margin-top:15px; font-size:0.9rem; color:var(--status-color);">剩餘題目：--</div>
+    <button class="secondary-btn" onclick="goBack()">重選類別</button>
+</div>
+
+<script>
+    const questionBank = {
+        friends: [
+            "如果你可以隱形一天，你第一件會做的事是什麼？", "你對父母隱瞞過最大的祕密是什麼？", "你最喜歡自己哪一點？", "如果精靈給你三個願望，你會許什麼？", "你去過最奇怪的上廁所地點是哪裡？", "你有對別人「已讀不回／突然消失」過嗎？", "你曾用什麼藉口取消約會或聚會？", "你睡過最久的一次是多久？", "你最大的「地雷點」是什麼？", "你上一次說謊是什麼時候？", "如果流落荒島，你會帶哪五樣東西？", "你約會時做過最尷尬的事是什麼？", "你一天會拍幾張自拍？", "有什麼東西值得你排隊一小時？", "你最久多久沒洗澡？", "你手機播放最多、卻最讓你丟臉的歌是什麼？", "你小時候最愛的電視節目是什麼？", "如果必須改名，你會改成什麼名字？", "如果可以當一天虛構角色，你會選誰？", "如果可以和一位虛構角色約會，你會選誰？", "你生活中離不開的一件看似傻乎乎的東西是什麼？", "你童年最喜歡的旅行地點是哪裡？", "你參與過最奇怪的流行趨勢是什麼？", "如果這輩子只能聽一首歌，你會選哪一首？", "你最常傳訊息給誰？", "你曾經被開除過嗎？", "在潛在的戀愛對象身上，什麼特質會讓你立刻放棄這段感情？", "如果這輩子只能吃一種食物，你會選什麼？", "你對父母說過最大的謊是什麼？", "你經歷過最痛的身體疼痛是什麼？", "你最喜歡自己身體的哪一個部位？", "如果人生只能完成三件事，你希望是什麼？", "你吃過最奇怪的食物是什麼？", "說說你經歷過最慘烈的一次感情翻車現場。", "你的第一個明星暗戀對象是誰？", "你做過最奇怪的夢是什麼？", "你挑選對象時最看重的三件事是什麼？", "你最糟糕的習慣是什麼？", "你現在還會抱著玩偶睡覺嗎？", "你最大的自卑是什麼？", "如果完全沒有後果，你會做哪一件事？", "你會在洗澡時尿尿嗎？", "為了吸引喜歡的人注意，你做過最丟臉的事是什麼？", "你包包裡現在最莫名其妙的東西是什麼？", "最近一部讓你哭的電影是什麼？", "最近一首讓你哭的歌是什麼？", "你最近五筆搜尋紀錄是什麼？", "上一次被抓包說謊是什麼時候？", "有什麼「噁心味道」其實你很喜歡？", "你最後一次對誰說「我愛你」？", "你有過靈異經驗嗎？", "你曾經被抓到做過最尷尬的事是什麼？", "如果可以永遠不用睡覺，你會願意嗎？", "如果今天一定要刺青，你會刺什麼？", "就算給你100萬美元，你也絕對不會做的事是什麼？", "如果可以回到過去見一個人，你會選誰？", "有哪一部很紅的影集或電影，其實你偷偷討厭？", "你覺得自己10年後會在哪裡？", "你的KTV必點歌是什麼？", "你做過最冒險的一件事是什麼？", "在學校裡你最嚴重的一次闖禍是什麼？", "如果只能永遠穿得過度正式或永遠穿得太隨便，你會選哪一種？", "如果把你們的生活拍成電影，你會選誰來演你和朋友們？", "你人生中發生過最幸運的一件事是什麼？", "如果明天必須搬到另一個國家，你會選哪裡？", "你有轉送過禮物嗎？是什麼？", "你獨處時最奇怪的習慣是什麼？", "有哪部電影（或系列）是你很愛但又覺得有點丟臉？", "你小時候有幻想朋友嗎？形容一下他／她。", "有什麼噁心的食物組合其實你很喜歡？", "如果可以和一位名人成為閨蜜／兄弟，你會選誰？", "你被取過最丟臉的綽號是什麼？", "如果可以跟你認識的人交換人生一天，你會選誰？", "你打過架嗎？", "你有過穿搭失誤走光的經驗嗎？", "你做過最可怕的夢是什麼？", "你接吻或親熱過最奇怪的地方是哪裡？", "你相信哪些迷信？", "你早上起床第一個打開的 App 是什麼？", "你買過最奇怪的東西是什麼？", "你最久多久沒刷牙？", "你房間裡最奇怪的東西是什麼？", "你置物櫃裡最奇怪的東西是什麼？", "你會在洗澡時唱歌嗎？最近一次唱的是什麼歌？"
+        ],
+        besties: [
+            "你人生中最大的遺憾是什麼？", "你從父母身上學到最深刻的一課是什麼？", "你嫉妒過誰？", "你相信一見鍾情嗎？", "你上一次哭是什麼時候？", "你最大的恐懼是什麼？", "你最近一次說「對不起」是什麼時候？為了什麼？", "你有什麼恐懼症嗎？", "你相信有來世嗎？", "你希望自己在人生中被記住的是什麼？", "你相信靈魂伴侶嗎？", "你對別人說過最傷人的話是什麼？", "你被拒絕過嗎？", "你想結婚嗎？", "此刻讓你最興奮的一件事是什麼？", "你的日記最常寫的是什麼？", "你害怕未來嗎？", "你曾經拋棄過某個人嗎？", "你曾經故意破壞過別人的機會嗎？", "你對朋友說過謊嗎？", "你說過「我愛你」卻其實不是真心的嗎？", "你的優先順序隨著時間改變了什麼？", "如果突然有一百萬，你會怎麼花？", "有沒有哪個前任你會考慮復合？", "如果完全沒有後果，你會做什麼？", "你個性比較像媽媽還是爸爸？", "你人生中最驕傲的事情是什麼？", "有哪些關係的「橋」你其實很慶幸自己燒掉了？", "你童年最大的恐懼是什麼？", "你第一次心碎是什麼時候？", "你犯過最大的錯是什麼？", "有什麼事你慶幸媽媽不知道？", "別人對你做過最糟糕的一件事是什麼？", "你經歷過最痛的身體疼痛是什麼？", "有什麼事你知道必須去做，但非常不想面對？", "有什麼事你只會在獨處時做？", "你收到過最好的稱讚是什麼？", "你經歷過最可怕的事情是什麼？", "你最珍惜的物品是什麼？", "你會為了錢嫁給不愛的人嗎？", "你曾經愛過又不愛了嗎？", "有什麼幼稚的習慣你到現在還保留？", "你曾讓別人替你背過黑鍋嗎？", "你為了喜歡的人做過最蠢的事是什麼？", "你坐在馬桶上時都在想什麼？", "為了夢中情人，你願意做到什麼程度？", "你為了看起來更「酷」做過什麼蠢事？", "你的初戀是誰？", "如果被困在荒島，你希望跟誰一起？", "你的夢夢想職業是什麼？", "什麼事情最讓你快樂？", "對你來說，墜入愛河是什麼感覺？", "你覺得自己是個好人嗎？", "你心中的完美一天是什麼樣子？", "你覺得感情中可以有秘密嗎？", "如果看到朋友的伴侶出軌，你會告訴朋友嗎？", "你很容易相信別人嗎？", "你比較喜歡慢慢升溫的愛情，還是一見鍾情？", "你做過最大的冒險決定是什麼？", "你相信一夫一妻制嗎？", "你比較常聽從理性還是感性？", "真或假：旅行會讓人變得更好。", "你最害怕失敗的是什麼？", "誰最了解真正的你？", "你曾失去一段至今仍想念的友情嗎？", "你最近改變想法的一個信念是什麼？", "如果人生可以重來一次，你會選哪個時刻？", "你最近一次驚訝於自己的成長是什麼時候？", "你曾忽略過哪個「紅旗」，後來後悔？", "你曾抓住過哪個「綠旗」，現在很感謝？", "你有沒有覺得自己長大後不再適合某段關係？", "有什麼事你從未分享，因為怕被評價？", "過去一年，你在哪方面成長最多？"
+        ],
+        ambiguous: [
+            "你的秘密暗戀對象是誰？", "你最近一次偷看誰的社群？", "說出你初吻的所有細節。", "你用過最大膽的搭訕台詞是什麼？", "你對任何一個前任還有感覺嗎？", "你有傳過情色訊息嗎？", "如果交往中遇到某位明星，你的「通行證對象」會是誰？", "你覺得哪個「意想不到的身體部位」很性感？", "你有跟朋友的兄弟姊妹曖昧過嗎？", "你最狂野的幻想是什麼？", "如果必須親這個房間裡的一個人，你會選誰？", "如果朋友同意，你會跟他的前任交往嗎？", "你曾夢到這裡某個人嗎？", "你有假裝喜歡某人來讓別人吃醋嗎？", "哪首歌會讓你進入「氛圍」？", "你曾對不該喜歡的人動心嗎？", "你為了喜歡的人做過最衝動的事是什麼？", "你會打給誰來一場「不問原因」的約會？", "想讓自己性感時，你會穿什麼？", "你最大的感情地雷是什麼？", "你曾親過不該親的人嗎？", "你曾對旅行中認識的人動心嗎？", "你發過最危險的一則訊息是什麼？", "你有過「朋友以上，戀人未滿」關係嗎？", "你曾在明明不該的地方接吻或曖昧嗎？", "現在立刻親一個人，你會選誰？", "你調情時做過最大膽的舉動是什麼？", "你有為了得到某樣東西刻意調情嗎？", "房間裡最性感的人是誰？", "你曾同時喜歡兩個人嗎？", "你曾對比你年長或年幼很多的人動心嗎？", "你的感情生活裡，有什麼秘密從未承認過？", "你覺得這裡誰會是最會接吻的人？", "你曾在24小時內親過不只一個人嗎？"
+        ],
+        lovers: [
+            "你最喜歡我身體的哪個部位？", "你覺得我們之間最浪漫的一個瞬間是什麼？", "你第一次意識到你愛上我是什麼時候？", "如果我們現在去旅行，你最想帶我去哪裡？", "你最希望我為你做的一件事是什麼？", "跟我在一起後，你覺得自己最大的改變是什麼？", "你覺得我做過最讓你心動的小舉動是什麼？", "你理想中的求婚場景是什麼樣的？", "如果我們可以交換一天的靈魂，你最想體驗我的什麼？", "你覺得我們吵架後，最好的和好方式是什麼？", "我有沒有哪個小怪癖是你覺得很可愛的？", "你最期待我們一起老去後的什麼生活？", "你對我們未來的家有什麼想像？", "如果不考慮錢，你最想送我什麼禮物？", "你覺得我們之間目前最需要溝通的一件事是什麼？", "我有沒有做過什麼事讓你覺得特別有安全感？", "你最喜歡我怎麼稱呼你？", "你覺得愛情裡「保鮮」最重要的秘訣是什麼？", "如果今天是我人生最後一天，你想對我說什麼？", "你對我說過最甜蜜的一句話是什麼？"
+        ]
+    };
+
+    const catNames = { friends: "朋友", besties: "摯友", ambiguous: "曖昧", lovers: "戀人" };
+    let selectedCats = new Set();
+    let combinedPool = [];
+
+    function toggleCategory(btn) {
+        const cat = btn.getAttribute('data-cat');
+        if (selectedCats.has(cat)) {
+            selectedCats.delete(cat);
+            btn.classList.remove('selected');
+        } else {
+            selectedCats.add(cat);
+            btn.classList.add('selected');
+        }
+        document.getElementById('start-btn').disabled = (selectedCats.size === 0);
+    }
+
+    function startApp() {
+        combinedPool = [];
+        const badgeContainer = document.getElementById('badge-container');
+        badgeContainer.innerHTML = '';
+
+        selectedCats.forEach(cat => {
+            combinedPool = combinedPool.concat(questionBank[cat]);
+            const span = document.createElement('span');
+            span.className = 'badge';
+            span.innerText = catNames[cat];
+            badgeContainer.appendChild(span);
+        });
+
+        // 洗牌邏輯
+        combinedPool.sort(() => Math.random() - 0.5);
+
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('main-screen').classList.remove('hidden');
+        updateStatus();
+    }
+
+    function goBack() {
+        if(confirm("確定要重新選擇嗎？目前的抽題進度將會遺失。")) {
+            document.getElementById('start-screen').classList.remove('hidden');
+            document.getElementById('main-screen').classList.add('hidden');
+            document.getElementById('display-area').innerText = "準備好就點擊抽題";
+        }
+    }
+
+    function drawQuestion() {
+        const display = document.getElementById('display-area');
+        if (combinedPool.length === 0) {
+            display.innerText = "🎊 恭喜！選定題庫已全數抽完。";
+            return;
+        }
+        const selected = combinedPool.pop();
+        display.innerText = selected;
+        updateStatus();
+    }
+
+    function updateStatus() {
+        document.getElementById('status-text').innerText = `混合庫剩餘：${combinedPool.length} 題`;
+    }
+
+    function toggleTheme() {
+        const body = document.documentElement;
+        const btn = document.getElementById('theme-btn');
+        if (body.getAttribute('data-theme') === 'dark') {
+            body.removeAttribute('data-theme');
+            btn.innerText = "🌙 深色模式";
+        } else {
+            body.setAttribute('data-theme', 'dark');
+            btn.innerText = "☀️ 淺色模式";
+        }
+    }
+</script>
+
+</body>
+</html>
